@@ -1,8 +1,8 @@
 # CSV to TIDAL
 
-[![Stars](https://img.shields.io/github/stars/devvjay/csv-to-tidal.svg?style=for-the-badge&logo=github&logoColor=white&label=STARS&labelColor=18181b&color=E3B341)](https://github.com/devvjay/csv-to-tidal/stargazers)
-[![Forks](https://img.shields.io/github/forks/devvjay/csv-to-tidal.svg?style=for-the-badge&logo=git&logoColor=white&label=FORKS&labelColor=18181b&color=8957e5)](https://github.com/devvjay/csv-to-tidal/network/members)
-[![Watchers](https://img.shields.io/github/watchers/devvjay/csv-to-tidal.svg?style=for-the-badge&logo=github&logoColor=white&label=WATCHERS&labelColor=18181b&color=2ea043)](https://github.com/devvjay/csv-to-tidal/watchers)
+[![Stars](https://badgen.net/github/stars/devvjay/csv-to-tidal?color=E3B341&icon=github&label=STARS)](https://github.com/devvjay/csv-to-tidal/stargazers)
+[![Forks](https://badgen.net/github/forks/devvjay/csv-to-tidal?color=8957E5&icon=github&label=FORKS)](https://github.com/devvjay/csv-to-tidal/network/members)
+[![Watchers](https://badgen.net/github/watchers/devvjay/csv-to-tidal?color=2EA043&icon=github&label=WATCHERS)](https://github.com/devvjay/csv-to-tidal/watchers)
 
 A Python tool for importing Spotify playlist CSV files into TIDAL playlists. It is designed for playlists exported with [Exportify](https://exportify.app/).
 
