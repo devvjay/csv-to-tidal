@@ -959,13 +959,35 @@ def select_csv_file(csv_files):
 
 
 def select_match_threshold(default=MIN_MATCH_SCORE):
-    """Prompt for a confidence threshold as a percentage."""
+    """Prompt whether to use a threshold and its percentage."""
+    print(
+        "\nA confidence threshold controls how closely a TIDAL result "
+        "must match the CSV track."
+    )
+    print(
+        "Higher values are stricter and skip more songs; "
+        "lower values accept more approximate matches."
+    )
+
+    while True:
+        use_threshold = input(
+            "\nUse a minimum confidence threshold? [Y/n]: "
+        ).strip().lower()
+
+        if use_threshold in ("n", "no"):
+            return 0.0
+
+        if not use_threshold or use_threshold in ("y", "yes"):
+            break
+
+        print("Please enter Y or N.")
+
     default_percent = default * 100
 
     while True:
         selection = input(
             f"\nMinimum match confidence "
-            f"(0-100, press Enter for {default_percent:.0f}%): "
+            f"(1-100, press Enter for {default_percent:.0f}%): "
         ).strip()
 
         if not selection:
@@ -974,13 +996,13 @@ def select_match_threshold(default=MIN_MATCH_SCORE):
         try:
             percentage = float(selection)
         except ValueError:
-            print("Please enter a number from 0 to 100.")
+            print("Please enter a number from 1 to 100.")
             continue
 
-        if 0 <= percentage <= 100:
+        if 1 <= percentage <= 100:
             return percentage / 100
 
-        print("Please enter a number from 0 to 100.")
+        print("Please enter a number from 1 to 100.")
 
 
 def main():
@@ -1041,10 +1063,16 @@ def main():
 
     min_match_score = select_match_threshold()
 
+    confidence_message = (
+        f"at {min_match_score:.0%} confidence"
+        if min_match_score > 0
+        else "without a confidence threshold"
+    )
+
     confirm = input(
         f"\nCreate TIDAL playlist '{playlist_name}' "
         f"and import {len(songs)} tracks "
-        f"at {min_match_score:.0%} confidence? [Y/n]: "
+        f"{confidence_message}? [Y/n]: "
     ).strip().lower()
 
     if confirm and confirm not in ("y", "yes"):

@@ -12,22 +12,17 @@
   </a>
 </p>
 
-A Python tool for importing Spotify playlist CSV files into TIDAL playlists.
-
-I created this project to transfer playlists exported from Spotify using [Exportify](https://exportify.app/) into TIDAL.
+A Python tool for importing Spotify playlist CSV files into TIDAL playlists. It is designed for playlists exported with [Exportify](https://exportify.app/).
 
 ## Features
 
-- **TIDAL OAuth login** with saved session credentials
-- **Smart song matching** using normalized title and artist similarity
-- **Configurable confidence threshold** so you control how strict matching is
-- **Featured-track handling** for titles such as `(feat. ...)` and `(with ...)`
-- **Multiple CSV support** with automatic playlist file selection
-- **Duplicate prevention** within each playlist import
-- **Automatic retries** for temporary TIDAL/API errors
-- **Import statistics** for added, skipped, and failed tracks
-- **CSV reports** for unmatched, low-confidence, and failed tracks
-- **Flexible CSV reading** with common encodings and column names
+- TIDAL OAuth login with saved session credentials
+- Smart title and artist matching, including featured-track titles
+- Configurable match-confidence threshold
+- Multiple CSV selection and duplicate prevention
+- Automatic retries for temporary API errors
+- Import statistics and CSV reports
+- Support for common CSV encodings and column names
 
 ## Requirements
 
@@ -58,32 +53,33 @@ csv-files-go-here/
 python main.py
 ```
 
-3. Authenticate with TIDAL on the first run.
-4. Select your CSV playlist.
-5. Enter a playlist name.
-6. Choose the minimum confidence threshold.
-7. Confirm the import.
-
-The importer searches TIDAL and compares each result using title and artist similarity. Tracks below the selected confidence threshold are skipped and added to the report.
+3. Authenticate with TIDAL.
+4. Select a CSV playlist and enter a playlist name.
+5. Choose whether to use a confidence threshold.
+6. Confirm the import.
 
 ## Confidence Threshold
 
-The threshold controls how closely a TIDAL result must match the CSV track before it is added.
+The threshold controls how closely a TIDAL result must match the CSV track:
 
-When prompted, enter a percentage from `0` to `100`:
+- **Higher values** are stricter and skip more songs.
+- **Lower values** accept more approximate matches.
+- **No threshold** accepts found TIDAL matches without a confidence cutoff.
+
+When prompted, press **Enter** or enter **Y** to use a threshold, or enter **N** to disable it.
+
+If you use a threshold, enter a percentage from `1` to `100`:
 
 ```text
-Minimum match confidence (0-100, press Enter for 82%):
+Minimum match confidence (1-100, press Enter for 82%):
 ```
 
-- Press **Enter** to use the default: **82%**
-- Enter **90** for a stricter import
-- Enter **70** to allow more approximate matches
-- Enter **100** to require the strongest available match
+- Press **Enter** for the default **82%**
+- Enter **90** for stricter matching
+- Enter **70** for looser matching
+- Enter **100** for the strongest available match
 
-Higher thresholds reduce incorrect matches but may skip more tracks. Lower thresholds add more tracks but increase the chance of selecting the wrong song.
-
-The threshold applies only to the current import. The default remains `82%` unless you enter another value.
+The threshold applies only to the current import. Choosing **N** does not add songs when TIDAL returns no result; it only removes the confidence cutoff for found matches.
 
 ## Import Reports
 
@@ -93,14 +89,7 @@ After an import, a report is automatically saved in:
 reports/
 ```
 
-The report contains tracks that:
-
-- Could not be found
-- Fell below the selected confidence threshold
-- Failed to add
-- Encountered an unexpected error
-
-Each report includes the source track, matched track, confidence score, status, and error information when available.
+Reports include tracks that could not be found, fell below the threshold, failed to add, or encountered an error. Each row includes the source track, matched track, confidence score, status, and error when available.
 
 ## CSV Format
 
@@ -112,27 +101,21 @@ Track Name,Artist Name(s)
 "Blinding Lights","The Weeknd"
 ```
 
-The importer automatically detects common track and artist column names.
+The importer detects common track and artist column names automatically.
 
 ## Exportify
 
-CSV files can be exported from [Exportify](https://exportify.app/).
-
-GitHub repository: [watsonbox/exportify](https://github.com/watsonbox/exportify)
-
-Props to the creator of Exportify!
+Export CSV files from [Exportify](https://exportify.app/) ([GitHub](https://github.com/watsonbox/exportify)).
 
 ## Troubleshooting
 
-If TIDAL authentication stops working, delete the saved session:
+If authentication stops working, delete the saved session:
 
 ```text
 tidal_token.json
 ```
 
-Then run the program again.
-
-For login issues, update the TIDAL library:
+Then run the program again. For login issues, update the TIDAL library:
 
 ```bash
 python -m pip install --upgrade tidalapi
