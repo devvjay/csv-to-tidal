@@ -12,28 +12,29 @@
   </a>
 </p>
 
-A Python tool to import Spotify playlist CSV files into TIDAL playlists.
+A Python tool for importing Spotify playlist CSV files into TIDAL playlists.
 
-I created this project for personal use to transfer playlists exported from Spotify using [Exportify](https://exportify.app/) to TIDAL.
+I created this project to transfer playlists exported from Spotify using [Exportify](https://exportify.app/) into TIDAL.
 
 ## Features
 
-* 🔐 TIDAL OAuth login with session persistence
-* 🎵 Smart track and artist matching
-* 📊 Confidence scoring to reduce incorrect matches
-* 📁 Supports multiple CSV files
-* 🔄 Retries temporary TIDAL/API errors
-* 🧹 Prevents duplicate tracks
-* 📈 Shows import statistics
-* 📄 Generates CSV reports for unmatched and failed tracks
-* 🔤 Supports common CSV encodings and column names
+- **TIDAL OAuth login** with saved session credentials
+- **Smart song matching** using normalized title and artist similarity
+- **Configurable confidence threshold** so you control how strict matching is
+- **Featured-track handling** for titles such as `(feat. ...)` and `(with ...)`
+- **Multiple CSV support** with automatic playlist file selection
+- **Duplicate prevention** within each playlist import
+- **Automatic retries** for temporary TIDAL/API errors
+- **Import statistics** for added, skipped, and failed tracks
+- **CSV reports** for unmatched, low-confidence, and failed tracks
+- **Flexible CSV reading** with common encodings and column names
 
 ## Requirements
 
-* Python 3.x
-* A TIDAL account
-* Spotify playlist CSV files exported using Exportify
-* Internet connection
+- Python 3.x
+- A TIDAL account
+- Spotify playlist CSV files exported with Exportify
+- An internet connection
 
 ## Installation
 
@@ -51,7 +52,7 @@ python -m pip install tidalapi pandas
 csv-files-go-here/
 ```
 
-2. Run:
+2. Start the importer:
 
 ```bash
 python main.py
@@ -59,9 +60,30 @@ python main.py
 
 3. Authenticate with TIDAL on the first run.
 4. Select your CSV playlist.
-5. Enter a playlist name and confirm the import.
+5. Enter a playlist name.
+6. Choose the minimum confidence threshold.
+7. Confirm the import.
 
-The program searches TIDAL, matches tracks using title and artist similarity, and only adds matches above the confidence threshold.
+The importer searches TIDAL and compares each result using title and artist similarity. Tracks below the selected confidence threshold are skipped and added to the report.
+
+## Confidence Threshold
+
+The threshold controls how closely a TIDAL result must match the CSV track before it is added.
+
+When prompted, enter a percentage from `0` to `100`:
+
+```text
+Minimum match confidence (0-100, press Enter for 82%):
+```
+
+- Press **Enter** to use the default: **82%**
+- Enter **90** for a stricter import
+- Enter **70** to allow more approximate matches
+- Enter **100** to require the strongest available match
+
+Higher thresholds reduce incorrect matches but may skip more tracks. Lower thresholds add more tracks but increase the chance of selecting the wrong song.
+
+The threshold applies only to the current import. The default remains `82%` unless you enter another value.
 
 ## Import Reports
 
@@ -71,7 +93,14 @@ After an import, a report is automatically saved in:
 reports/
 ```
 
-The report contains tracks that were not found, had low confidence, failed to add, or encountered an error.
+The report contains tracks that:
+
+- Could not be found
+- Fell below the selected confidence threshold
+- Failed to add
+- Encountered an unexpected error
+
+Each report includes the source track, matched track, confidence score, status, and error information when available.
 
 ## CSV Format
 
@@ -95,15 +124,15 @@ Props to the creator of Exportify!
 
 ## Troubleshooting
 
-If TIDAL authentication stops working, delete:
+If TIDAL authentication stops working, delete the saved session:
 
 ```text
 tidal_token.json
 ```
 
-and run the program again.
+Then run the program again.
 
-For login issues, update `tidalapi`:
+For login issues, update the TIDAL library:
 
 ```bash
 python -m pip install --upgrade tidalapi

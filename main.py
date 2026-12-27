@@ -712,7 +712,12 @@ def add_track_with_retry(session, playlist, playlist_id, track_id):
     return playlist, False, last_error
 
 
-def create_playlist(session, playlist_name, songs):
+def create_playlist(
+    session,
+    playlist_name,
+    songs,
+    min_match_score=MIN_MATCH_SCORE,
+):
     """Create a TIDAL playlist and import songs."""
     playlist = session.user.create_playlist(
         playlist_name,
@@ -765,10 +770,10 @@ def create_playlist(session, playlist_name, songs):
             )
             print(f"  → Confidence: {score:.0%}")
 
-            if score < MIN_MATCH_SCORE:
+            if score < min_match_score:
                 print(
                     f"  ⚠ Skipped: confidence below "
-                    f"{MIN_MATCH_SCORE:.0%}"
+                    f"{min_match_score:.0%}"
                 )
 
                 low_confidence.append(
@@ -953,6 +958,31 @@ def select_csv_file(csv_files):
             print("Please enter a number.")
 
 
+def select_match_threshold(default=MIN_MATCH_SCORE):
+    """Prompt for a confidence threshold as a percentage."""
+    default_percent = default * 100
+
+    while True:
+        selection = input(
+            f"\nMinimum match confidence "
+            f"(0-100, press Enter for {default_percent:.0f}%): "
+        ).strip()
+
+        if not selection:
+            return default
+
+        try:
+            percentage = float(selection)
+        except ValueError:
+            print("Please enter a number from 0 to 100.")
+            continue
+
+        if 0 <= percentage <= 100:
+            return percentage / 100
+
+        print("Please enter a number from 0 to 100.")
+
+
 def main():
     print("=" * 60)
     print("CSV → TIDAL PLAYLIST IMPORTER")
@@ -1009,9 +1039,12 @@ def main():
 
     print(f"\n✓ Loaded {len(songs)} songs from {csv_file.name}")
 
+    min_match_score = select_match_threshold()
+
     confirm = input(
         f"\nCreate TIDAL playlist '{playlist_name}' "
-        f"and import {len(songs)} tracks? [Y/n]: "
+        f"and import {len(songs)} tracks "
+        f"at {min_match_score:.0%} confidence? [Y/n]: "
     ).strip().lower()
 
     if confirm and confirm not in ("y", "yes"):
@@ -1024,6 +1057,7 @@ def main():
         session,
         playlist_name,
         songs,
+        min_match_score,
     )
 
     print("\nDone.")
