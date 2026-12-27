@@ -1,7 +1,5 @@
 # CSV to TIDAL
 
-#[![GitHub Stars](https://img.shields.io/github/stars/devvjay/csv-to-tidal?style=for-the-badge&logo=github&logoColor=white&label=STARS&labelColor=18181b&color=E3B341)](https://github.com/devvjay/csv-to-tidal/stargazers)
-
 <p align="left">
   <a href="https://github.com/devvjay/csv-to-tidal/stargazers">
     <img src="https://img.shields.io/github/stars/devvjay/csv-to-tidal?style=for-the-badge&logo=github&logoColor=white&label=STARS&labelColor=18181b&color=E3B341" />
