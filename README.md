@@ -1,5 +1,5 @@
 # CSV to TIDAL
-
+[![GitHub Stars](https://img.shields.io/github/stars/devvjay/csv-to-tidal?style=social)](https://github.com/devvjay/csv-to-tidal/stargazers)
 A Python tool to import Spotify playlist CSV files into TIDAL playlists.
 
 I created this project for personal use to transfer playlists exported from Spotify using [Exportify](https://exportify.app/) to TIDAL.
