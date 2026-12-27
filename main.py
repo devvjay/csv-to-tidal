@@ -6,6 +6,7 @@ import unicodedata
 import webbrowser
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -38,12 +39,10 @@ REQUEST_DELAY = 0.25
 # Text / matching helpers
 # ============================================================
 
-def normalize_text(value):
-    """Normalize text for Unicode-safe, punctuation-insensitive matching."""
-    if value is None:
-        return ""
-
-    text = str(value).strip().lower()
+@lru_cache(maxsize=4096)
+def _normalize_text(text):
+    """Normalize a hashable text value."""
+    text = text.strip().lower()
 
     # Unicode normalization: Ciepło -> Cieplo
     text = unicodedata.normalize("NFKD", text)
@@ -63,15 +62,32 @@ def normalize_text(value):
     return " ".join(text.split())
 
 
-def base_title(value):
-    """
-    Return a simplified title for secondary comparison.
+def normalize_text(value):
+    """Normalize text for Unicode-safe, punctuation-insensitive matching."""
+    if value is None:
+        return ""
 
-    This deliberately does NOT replace the original title comparison.
-    That prevents a version such as 'Song (Live)' from automatically
-    becoming identical to 'Song'.
-    """
-    text = normalize_text(value)
+    return _normalize_text(str(value))
+
+
+@lru_cache(maxsize=2048)
+def _base_title(text):
+    """Return a simplified title for secondary comparison."""
+    # Remove featured-artist suffixes before punctuation normalization.
+    text = re.sub(
+        r"\s*(?:\(|\[)\s*(?:feat(?:uring)?|ft|with)\b.*?(?:\)|\])",
+        " ",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"\s+(?:feat(?:uring)?|ft)\b.*$",
+        " ",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    text = normalize_text(text)
 
     # Remove common version/remix/live annotations for a secondary score.
     text = re.sub(
@@ -86,10 +102,31 @@ def base_title(value):
     return " ".join(text.split())
 
 
-def token_similarity(a, b):
-    """Compare sets of normalized words."""
-    a_tokens = set(normalize_text(a).split())
-    b_tokens = set(normalize_text(b).split())
+def base_title(value):
+    """
+    Return a simplified title for secondary comparison.
+
+    This deliberately does NOT replace the original title comparison.
+    That prevents a version such as 'Song (Live)' from automatically
+    becoming identical to 'Song'.
+    """
+    if value is None:
+        return ""
+
+    return _base_title(str(value))
+
+
+@lru_cache(maxsize=8192)
+def _sequence_similarity(a, b):
+    """Compare two already-normalized strings."""
+    return SequenceMatcher(None, a, b).ratio()
+
+
+@lru_cache(maxsize=4096)
+def _token_similarity(a, b):
+    """Compare token sets from already-normalized strings."""
+    a_tokens = set(a.split())
+    b_tokens = set(b.split())
 
     if not a_tokens or not b_tokens:
         return 0.0
@@ -98,20 +135,29 @@ def token_similarity(a, b):
     return (2.0 * intersection) / (len(a_tokens) + len(b_tokens))
 
 
-def string_similarity(a, b):
-    a = normalize_text(a)
-    b = normalize_text(b)
+def token_similarity(a, b):
+    """Compare sets of normalized words."""
+    return _token_similarity(normalize_text(a), normalize_text(b))
 
+
+@lru_cache(maxsize=4096)
+def _string_similarity(a, b):
+    """Compare two already-normalized strings."""
     if not a or not b:
         return 0.0
 
     if a == b:
         return 1.0
 
-    return SequenceMatcher(None, a, b).ratio()
+    return _sequence_similarity(a, b)
 
 
-def artist_similarity(csv_artists, tidal_artists):
+def string_similarity(a, b):
+    return _string_similarity(normalize_text(a), normalize_text(b))
+
+
+@lru_cache(maxsize=4096)
+def _artist_similarity(csv_artists, tidal_artists):
     """
     Compare CSV artists against all available TIDAL artists.
 
@@ -119,7 +165,7 @@ def artist_similarity(csv_artists, tidal_artists):
     """
     csv_names = [
         normalize_text(x)
-        for x in re.split(r"\s*,\s*", str(csv_artists))
+        for x in re.split(r"\s*,\s*", csv_artists)
         if normalize_text(x)
     ]
 
@@ -148,13 +194,21 @@ def artist_similarity(csv_artists, tidal_artists):
 
             best = max(
                 best,
-                SequenceMatcher(None, csv_artist, tidal_artist).ratio(),
+                _sequence_similarity(csv_artist, tidal_artist),
             )
 
         scores.append(best)
 
     # Penalize a result that fails to match one of several CSV artists.
     return sum(scores) / len(scores)
+
+
+def artist_similarity(csv_artists, tidal_artists):
+    """Compare CSV artists against all available TIDAL artists."""
+    return _artist_similarity(
+        str(csv_artists),
+        tuple(tidal_artists),
+    )
 
 
 def calculate_match_score(csv_track, csv_artists, tidal_title, tidal_artists):
@@ -186,11 +240,14 @@ def calculate_match_score(csv_track, csv_artists, tidal_title, tidal_artists):
     if exact_title:
         title_score = 1.0
     else:
-        title_score = (
+        weighted_title_score = (
             fuzzy_title * 0.50
             + token_title * 0.25
             + base_title_score * 0.25
         )
+        # A normalized base-title match is a strong signal for a track with
+        # featured artists or a version/remix suffix.
+        title_score = max(weighted_title_score, base_title_score * 0.95)
 
     # Title matters more than artist.
     score = title_score * 0.72 + artist_score * 0.28
@@ -546,42 +603,46 @@ def build_search_queries(track, artists):
 
 def find_best_match(session, song):
     """Search TIDAL and return (track, score)."""
-    candidates = {}
-
     queries = build_search_queries(
         song["track"],
         song["artist"],
     )
 
-    for query in queries:
-        for track in search_tracks(session, query):
-            track_id = get_track_id(track)
-
-            if track_id is not None:
-                candidates[track_id] = track
-
-        time.sleep(REQUEST_DELAY)
-
+    candidates = {}
     best_track = None
     best_score = 0.0
 
-    for track in candidates.values():
-        title = get_track_title(track)
-        artists = get_artist_names(track)
+    for query_index, query in enumerate(queries):
+        for track in search_tracks(session, query):
+            track_id = get_track_id(track)
 
-        if not title:
-            continue
+            if track_id is None or track_id in candidates:
+                continue
 
-        score = calculate_match_score(
-            song["track"],
-            song["artist"],
-            title,
-            artists,
-        )
+            candidates[track_id] = track
 
-        if score > best_score:
-            best_score = score
-            best_track = track
+            title = get_track_title(track)
+            artists = get_artist_names(track)
+
+            if not title:
+                continue
+
+            score = calculate_match_score(
+                song["track"],
+                song["artist"],
+                title,
+                artists,
+            )
+
+            if score > best_score:
+                best_score = score
+                best_track = track
+
+            if best_score >= STRONG_MATCH_SCORE:
+                return best_track, best_score
+
+        if query_index < len(queries) - 1:
+            time.sleep(REQUEST_DELAY)
 
     return best_track, best_score
 
